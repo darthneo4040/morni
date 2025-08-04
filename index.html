@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control por Voz - Pepper</title>
+    
+    <!-- Librería QiMessaging de Pepper -->
+    <script src="/libs/qi/2/qi.js"></script>
+    
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f0f0;
+            margin: 20px;
+        }
+        
+        #status {
+            background-color: #4CAF50;
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin: 10px 0;
+        }
+        
+        #comando-actual {
+            background-color: #2196F3;
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            min-height: 50px;
+        }
+        
+        button {
+            background-color: #008CBA;
+            color: white;
+            padding: 15px 32px;
+            font-size: 16px;
+            margin: 4px 2px;
+            cursor: pointer;
+            border: none;
+            border-radius: 8px;
+        }
+        
+        .comando-ejemplo {
+            background-color: #ddd;
+            padding: 5px;
+            margin: 5px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+    </style>
+</head>
+<body>
+    <h1>🤖 Control por Voz de Pepper</h1>
+    
+    <div id="status">Conectando...</div>
+    
+    <button onclick="iniciarEscucha()">🎤 Empezar a Escuchar</button>
+    <button onclick="detenerEscucha()">🛑 Detener</button>
+    
+    <h2>Último comando:</h2>
+    <div id="comando-actual">Esperando comando...</div>
+    
+    <h3>Comandos disponibles:</h3>
+    <div>
+        <span class="comando-ejemplo">hola pepper</span>
+        <span class="comando-ejemplo">camina adelante</span>
+        <span class="comando-ejemplo">gira a la derecha</span>
+        <span class="comando-ejemplo">gira a la izquierda</span>
+        <span class="comando-ejemplo">detente</span>
+        <span class="comando-ejemplo">baila</span>
+        <span class="comando-ejemplo">levanta el brazo</span>
+        <span class="comando-ejemplo">siéntate</span>
+    </div>
+
+    <script>
+        // Variables globales
+        var session;
+        var recognition;
+        var tts, motion, animationPlayer, posture;
+        
+        // PASO 1: Conectar con el robot
+        QiSession(function(s) {
+            session = s;
+            document.getElementById('status').innerHTML = '✅ Conectado al robot';
+            console.log('Conectado a Pepper!');
+            
+            // Inicializar servicios
+            inicializarServicios();
+        }, function() {
+            document.getElementById('status').innerHTML = '❌ Error de conexión';
+            console.log('Error al conectar');
+        });
+        
+        // PASO 2: Obtener servicios del robot
+        function inicializarServicios() {
+            // Servicio de voz
+            session.service("ALTextToSpeech").then(function(servicio) {
+                tts = servicio;
+                // Configurar idioma español
+                tts.setLanguage("Spanish");
+            });
+            
+            // Servicio de movimiento
+            session.service("ALMotion").then(function(servicio) {
+                motion = servicio;
+                // Despertar al robot
+                motion.wakeUp();
+            });
+            
+            // Servicio de animaciones
+            session.service("ALAnimationPlayer").then(function(servicio) {
+                animationPlayer = servicio;
+            });
+            
+            // Servicio de posturas
+            session.service("ALRobotPosture").then(function(servicio) {
+                posture = servicio;
+            });
+        }
+        
+        // PASO 3: Configurar reconocimiento de voz
+        function configurarReconocimiento() {
+            // Usar Web Speech API del navegador
+            recognition = new webkitSpeechRecognition() || new SpeechRecognition();
+            
+            recognition.lang = 'es-ES';  // Español
+            recognition.continuous = true;  // Escucha continua
+            recognition.interimResults = false;  // Solo resultados finales
+            
+            // Cuando detecta voz
+            recognition.onresult = function(event) {
+                var comando = event.results[event.results.length-1][0].transcript.toLowerCase();
+                document.getElementById('comando-actual').innerHTML = comando;
+                
+                // Procesar el comando
+                procesarComando(comando);
+            };
+            
+            recognition.onerror = function(event) {
+                console.error('Error de reconocimiento:', event.error);
+                document.getElementById('status').innerHTML = '⚠️ Error: ' + event.error;
+            };
+        }
+        
+        // PASO 4: Procesar comandos de voz
+        function procesarComando(comando) {
+            console.log("Procesando: " + comando);
+            
+            // COMANDOS DE VOZ
+            if (comando.includes("hola")) {
+                tts.say("Hola, soy Pepper. ¿En qué puedo ayudarte?");
+                
+            } else if (comando.includes("camina adelante") || comando.includes("avanza")) {
+                tts.say("Caminando hacia adelante");
+                // x=0.3 metros adelante, y=0, theta=0
+                motion.moveTo(0.3, 0, 0);
+                
+            } else if (comando.includes("camina atrás") || comando.includes("retrocede")) {
+                tts.say("Retrocediendo");
+                motion.moveTo(-0.2, 0, 0);
+                
+            } else if (comando.includes("gira a la derecha")) {
+                tts.say("Girando a la derecha");
+                // Girar 45 grados a la derecha
+                motion.moveTo(0, 0, -0.785);
+                
+            } else if (comando.includes("gira a la izquierda")) {
+                tts.say("Girando a la izquierda");
+                // Girar 45 grados a la izquierda
+                motion.moveTo(0, 0, 0.785);
+                
+            } else if (comando.includes("detente") || comando.includes("para")) {
+                tts.say("Deteniéndome");
+                motion.stopMove();
+                
+            } else if (comando.includes("baila")) {
+                tts.say("¡Vamos a bailar!");
+                // Ejecutar animación de baile
+                animationPlayer.run("animations/Stand/Gestures/Hey_1");
+                
+            } else if (comando.includes("levanta el brazo derecho")) {
+                tts.say("Levantando brazo derecho");
+                // Mover hombro derecho
+                motion.setAngles("RShoulderPitch", -1.0, 0.3);
+                
+            } else if (comando.includes("levanta el brazo izquierdo")) {
+                tts.say("Levantando brazo izquierdo");
+                // Mover hombro izquierdo
+                motion.setAngles("LShoulderPitch", -1.0, 0.3);
+                
+            } else if (comando.includes("siéntate")) {
+                tts.say("Me voy a sentar");
+                posture.goToPosture("Sit", 1.0);
+                
+            } else if (comando.includes("levántate") || comando.includes("párate")) {
+                tts.say("Me levanto");
+                posture.goToPosture("Stand", 1.0);
+                
+            } else if (comando.includes("saluda")) {
+                tts.say("¡Hola a todos!");
+                animationPlayer.run("animations/Stand/Gestures/Hey_1");
+                
+            } else if (comando.includes("di") || comando.includes("repite")) {
+                // Extraer lo que debe decir
+                var texto = comando.replace("di ", "").replace("repite ", "");
+                tts.say(texto);
+                
+            } else {
+                tts.say("No entendí el comando. Por favor, intenta de nuevo.");
+            }
+        }
+        
+        // PASO 5: Control de escucha
+        function iniciarEscucha() {
+            if (!recognition) {
+                configurarReconocimiento();
+            }
+            recognition.start();
+            document.getElementById('status').innerHTML = '🎤 Escuchando...';
+        }
+        
+        function detenerEscucha() {
+            if (recognition) {
+                recognition.stop();
+                document.getElementById('status').innerHTML = '⏸️ Escucha pausada';
+            }
+        }
+        
+        // Iniciar automáticamente
+        window.onload = function() {
+            configurarReconocimiento();
+        };
+    </script>
+</body>
+</html>
