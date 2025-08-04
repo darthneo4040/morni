@@ -3,234 +3,379 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Control por Voz - Pepper</title>
+    <title>Control por Voz - Micrófono de Pepper</title>
     
-    <!-- Librería QiMessaging de Pepper -->
     <script src="/libs/qi/2/qi.js"></script>
     
     <style>
         body {
-            font-family: Arial, sans-serif;
-            background-color: #f0f0f0;
-            margin: 20px;
-        }
-        
-        #status {
-            background-color: #4CAF50;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
-            padding: 15px;
-            border-radius: 10px;
-            margin: 10px 0;
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
-        
-        #comando-actual {
-            background-color: #2196F3;
-            color: white;
-            padding: 10px;
-            border-radius: 5px;
-            min-height: 50px;
+        .container {
+            max-width: 800px;
+            width: 100%;
+            margin: 0 auto;
+            background: rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            border-radius: 20px;
         }
-        
+        h1 {
+            text-align: center;
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        .status-box {
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+            font-size: 1.2em;
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+            transition: all 0.3s ease;
+        }
+        .status-connected { background: rgba(76, 175, 80, 0.3); border: 2px solid #4CAF50; }
+        .status-listening { background: rgba(33, 150, 243, 0.3); border: 2px solid #2196F3; animation: pulse 2s infinite; }
+        .status-error { background: rgba(244, 67, 54, 0.3); border: 2px solid #f44336; }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+        .controls { display: flex; justify-content: center; gap: 20px; margin: 30px 0; }
         button {
-            background-color: #008CBA;
+            background: rgba(255,255,255,0.2);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255,255,255,0.3);
             color: white;
-            padding: 15px 32px;
-            font-size: 16px;
-            margin: 4px 2px;
+            padding: 15px 30px;
+            font-size: 18px;
+            border-radius: 50px;
             cursor: pointer;
-            border: none;
-            border-radius: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px 0 rgba(31, 38, 135, 0.2);
         }
-        
-        .comando-ejemplo {
-            background-color: #ddd;
-            padding: 5px;
-            margin: 5px;
-            border-radius: 3px;
-            display: inline-block;
-        }
+        button:hover { background: rgba(255,255,255,0.3); transform: translateY(-2px); box-shadow: 0 6px 20px 0 rgba(31, 38, 135, 0.4); }
+        button:active { transform: translateY(0); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .command-display { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 15px; padding: 20px; margin: 20px 0; min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .command-text { font-size: 1.5em; margin: 10px 0; }
+        .confidence { font-size: 0.9em; opacity: 0.8; }
+        .vocabulary { background: rgba(255,255,255,0.1); backdrop-filter: blur(10px); border-radius: 15px; padding: 20px; margin: 20px 0; }
+        .vocab-item { display: inline-block; background: rgba(255,255,255,0.2); padding: 8px 16px; margin: 5px; border-radius: 25px; font-size: 0.9em; }
+        .log { background: rgba(0,0,0,0.3); border-radius: 10px; padding: 15px; margin: 20px 0; max-height: 150px; overflow-y: auto; font-family: 'Courier New', monospace; font-size: 0.9em; }
+        .log-entry { margin: 5px 0; padding: 5px; border-left: 3px solid #4CAF50; padding-left: 10px; }
+        .robot-icon { font-size: 3em; text-align: center; margin: 20px 0; }
     </style>
 </head>
 <body>
-    <h1>🤖 Control por Voz de Pepper</h1>
-    
-    <div id="status">Conectando...</div>
-    
-    <button onclick="iniciarEscucha()">🎤 Empezar a Escuchar</button>
-    <button onclick="detenerEscucha()">🛑 Detener</button>
-    
-    <h2>Último comando:</h2>
-    <div id="comando-actual">Esperando comando...</div>
-    
-    <h3>Comandos disponibles:</h3>
-    <div>
-        <span class="comando-ejemplo">hola pepper</span>
-        <span class="comando-ejemplo">camina adelante</span>
-        <span class="comando-ejemplo">gira a la derecha</span>
-        <span class="comando-ejemplo">gira a la izquierda</span>
-        <span class="comando-ejemplo">detente</span>
-        <span class="comando-ejemplo">baila</span>
-        <span class="comando-ejemplo">levanta el brazo</span>
-        <span class="comando-ejemplo">siéntate</span>
+    <div class="container">
+        <h1>🤖 Control por Voz de Pepper</h1>
+        
+        <div class="robot-icon">🎙️</div>
+        
+        <div id="status" class="status-box">
+            📡 Conectando con el robot...
+        </div>
+        
+        <div class="controls">
+            <button id="btnIniciar" disabled>
+                ▶️ Iniciar Escucha
+            </button>
+            <button id="btnDetener" disabled>
+                ⏸️ Detener Escucha
+            </button>
+            <button id="btnAgregar">
+                ➕ Agregar Palabras
+            </button>
+        </div>
+        
+        <div class="command-display">
+            <div class="command-text" id="comando">Esperando comando...</div>
+            <div class="confidence" id="confianza"></div>
+        </div>
+        
+        <div class="vocabulary">
+            <h3>📝 Vocabulario Activo:</h3>
+            <div id="vocabulario">
+                </div>
+        </div>
+        
+        <div class="log">
+            <h3>📋 Registro de Actividad:</h3>
+            <div id="log"></div>
+        </div>
     </div>
 
     <script>
         // Variables globales
         var session;
-        var recognition;
-        var tts, motion, animationPlayer, posture;
+        var speechReco, memory, tts, motion, posture, animationPlayer, leds;
+        var escuchando = false;
+        var subscriptionName = "ControlVoz_" + Date.now();
+        var wordRecognizedSubscriber = null;
+
+        var vocabulario = [
+            "hola pepper", "camina adelante", "camina atrás", "gira derecha", 
+            "gira izquierda", "detente", "baila", "siéntate", "levántate", 
+            "saluda", "adiós", "abre la mano", "cierra la mano", "mírame", "cómo estás"
+        ];
         
-        // PASO 1: Conectar con el robot
-        QiSession(function(s) {
-            session = s;
-            document.getElementById('status').innerHTML = '✅ Conectado al robot';
-            console.log('Conectado a Pepper!');
-            
-            // Inicializar servicios
-            inicializarServicios();
-        }, function() {
-            document.getElementById('status').innerHTML = '❌ Error de conexión';
-            console.log('Error al conectar');
-        });
-        
-        // PASO 2: Obtener servicios del robot
-        function inicializarServicios() {
-            // Servicio de voz
-            session.service("ALTextToSpeech").then(function(servicio) {
-                tts = servicio;
-                // Configurar idioma español
-                tts.setLanguage("Spanish");
-            });
-            
-            // Servicio de movimiento
-            session.service("ALMotion").then(function(servicio) {
-                motion = servicio;
-                // Despertar al robot
-                motion.wakeUp();
-            });
-            
-            // Servicio de animaciones
-            session.service("ALAnimationPlayer").then(function(servicio) {
-                animationPlayer = servicio;
-            });
-            
-            // Servicio de posturas
-            session.service("ALRobotPosture").then(function(servicio) {
-                posture = servicio;
-            });
+        function log(mensaje) {
+            var logDiv = document.getElementById('log');
+            var entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.innerHTML = new Date().toLocaleTimeString() + ' - ' + mensaje;
+            logDiv.insertBefore(entry, logDiv.firstChild);
+            console.log(mensaje); // También en consola para depuración
         }
         
-        // PASO 3: Configurar reconocimiento de voz
-        function configurarReconocimiento() {
-            // Usar Web Speech API del navegador
-            recognition = new webkitSpeechRecognition() || new SpeechRecognition();
-            
-            recognition.lang = 'es-ES';  // Español
-            recognition.continuous = true;  // Escucha continua
-            recognition.interimResults = false;  // Solo resultados finales
-            
-            // Cuando detecta voz
-            recognition.onresult = function(event) {
-                var comando = event.results[event.results.length-1][0].transcript.toLowerCase();
-                document.getElementById('comando-actual').innerHTML = comando;
+        function actualizarEstado(estado, mensaje) {
+            var statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = mensaje;
+            statusDiv.className = 'status-box status-' + estado;
+        }
+        
+        function renderizarVocabulario() {
+            var vocabDiv = document.getElementById('vocabulario');
+            vocabDiv.innerHTML = '';
+            vocabulario.forEach(function(palabra) {
+                var span = document.createElement('span');
+                span.className = 'vocab-item';
+                span.textContent = palabra;
+                vocabDiv.appendChild(span);
+            });
+        }
+
+        // CONEXIÓN CON EL ROBOT Y MANEJO DE ERRORES
+        try {
+            QiSession(function(s) {
+                // --- CONEXIÓN EXITOSA ---
+                session = s;
+                actualizarEstado('connected', '✅ Conectado con Pepper');
+                log('Conexión establecida con el robot.');
+
+                Promise.all([
+                    session.service("ALSpeechRecognition"),
+                    session.service("ALMemory"),
+                    session.service("ALTextToSpeech"),
+                    session.service("ALMotion"),
+                    session.service("ALRobotPosture"),
+                    session.service("ALAnimationPlayer"),
+                    session.service("ALLeds")
+                ]).then(function(services) {
+                    speechReco = services[0];
+                    memory = services[1];
+                    tts = services[2];
+                    motion = services[3];
+                    posture = services[4];
+                    animationPlayer = services[5];
+                    leds = services[6];
+
+                    configurarServicios();
+                    document.getElementById('btnIniciar').disabled = false;
+                    tts.say("Sistema de control por voz activado.");
+                    log('Servicios inicializados correctamente.');
+
+                    memory.subscriber("WordRecognized").then(function(subscriber) {
+                        wordRecognizedSubscriber = subscriber;
+                        wordRecognizedSubscriber.signal.connect(onWordRecognized);
+                        log('Suscriptor al evento WordRecognized creado.');
+                    });
+                }).catch(function(error) {
+                    // Error al cargar un servicio
+                    var errorMsg = "Error al cargar los servicios del robot.";
+                    log(errorMsg + " " + error);
+                    actualizarEstado('error', '❌ ' + errorMsg);
+                    alert(errorMsg + "\n\nDetalle: " + error + "\n\nRevisa la consola del navegador (F12) para más información.");
+                });
+
+            }, function(error) {
+                // --- FALLO LA CONEXIÓN (AQUÍ ESTÁ LA MAGIA) ---
+                var mensajeError = "No se pudo conectar con el robot.";
+                log(mensajeError + " Razón: " + error);
+                actualizarEstado('error', '❌ Error de Conexión');
                 
-                // Procesar el comando
-                procesarComando(comando);
-            };
-            
-            recognition.onerror = function(event) {
-                console.error('Error de reconocimiento:', event.error);
-                document.getElementById('status').innerHTML = '⚠️ Error: ' + event.error;
-            };
+                // Muestra un pop-up detallado con el error.
+                alert("Error de Conexión con Pepper:\n\n" + 
+                      error + "\n\n" +
+                      "Posibles causas:\n" +
+                      "1. La dirección IP del robot es incorrecta.\n" +
+                      "2. No estás conectado a la misma red Wi-Fi que el robot.\n" +
+                      "3. Hay un firewall bloqueando la conexión.\n" +
+                      "4. El servicio naoqi no está corriendo en el robot.");
+            });
+        } catch (err) {
+            var errorCritico = "Error crítico de JavaScript. La librería de Pepper (qi.js) no se cargó correctamente.";
+            log(errorCritico + " Detalle: " + err.message);
+            actualizarEstado('error', '❌ Error de Script');
+            alert(errorCritico + "\n\nAsegúrate de que la ruta a '/libs/qi/2/qi.js' es correcta y el robot está encendido.");
         }
         
-        // PASO 4: Procesar comandos de voz
+        function configurarServicios() {
+            speechReco.setLanguage("Spanish").then(() => log('Idioma configurado: Español'));
+            tts.setLanguage("Spanish");
+            tts.setVolume(0.8);
+            motion.wakeUp();
+            actualizarVocabularioEnRobot();
+            renderizarVocabulario();
+        }
+        
+        function actualizarVocabularioEnRobot() {
+            speechReco.pause(true);
+            speechReco.setVocabulary(vocabulario, false).then(() => {
+                log('Vocabulario actualizado en el robot: ' + vocabulario.length + ' comandos');
+                speechReco.pause(false);
+            });
+        }
+
+        function iniciarReconocimiento() {
+            if (escuchando || !speechReco) return;
+            log('Iniciando reconocimiento de voz...');
+            speechReco.subscribe(subscriptionName).then(() => {
+                escuchando = true;
+                actualizarEstado('listening', '🎤 Escuchando comandos...');
+                document.getElementById('btnIniciar').disabled = true;
+                document.getElementById('btnDetener').disabled = false;
+                leds.fadeRGB("FaceLeds", 0, 0, 1, 0.5);
+                tts.say("Ahora te escucho");
+                log('Reconocimiento activado');
+            });
+        }
+
+        function detenerReconocimiento() {
+            if (!escuchando || !speechReco) return;
+            speechReco.unsubscribe(subscriptionName).then(() => {
+                escuchando = false;
+                actualizarEstado('connected', '⏸️ Escucha pausada');
+                document.getElementById('btnIniciar').disabled = false;
+                document.getElementById('btnDetener').disabled = true;
+                leds.fadeRGB("FaceLeds", 1, 1, 1, 0.5);
+                tts.say("He dejado de escuchar");
+                log('Reconocimiento detenido');
+            });
+        }
+
+        function onWordRecognized(value) {
+            if (value && value.length >= 2 && value[0] !== "") {
+                var comando = value[0];
+                var confianza = value[1];
+                if (confianza > 0.4) {
+                    document.getElementById('comando').innerHTML = '🗣️ "' + comando + '"';
+                    document.getElementById('confianza').innerHTML = 'Confianza: ' + (confianza * 100).toFixed(0) + '%';
+                    log('Comando detectado: "' + comando + '" (confianza: ' + (confianza * 100).toFixed(0) + '%)');
+                    leds.fadeRGB("FaceLeds", 0, 1, 0, 0.3);
+                    procesarComando(comando);
+                    setTimeout(() => {
+                        if (escuchando) leds.fadeRGB("FaceLeds", 0, 0, 1, 0.5);
+                        else leds.fadeRGB("FaceLeds", 1, 1, 1, 0.5);
+                    }, 1000);
+                }
+            }
+        }
+
         function procesarComando(comando) {
-            console.log("Procesando: " + comando);
-            
-            // COMANDOS DE VOZ
-            if (comando.includes("hola")) {
-                tts.say("Hola, soy Pepper. ¿En qué puedo ayudarte?");
-                
-            } else if (comando.includes("camina adelante") || comando.includes("avanza")) {
-                tts.say("Caminando hacia adelante");
-                // x=0.3 metros adelante, y=0, theta=0
-                motion.moveTo(0.3, 0, 0);
-                
-            } else if (comando.includes("camina atrás") || comando.includes("retrocede")) {
-                tts.say("Retrocediendo");
-                motion.moveTo(-0.2, 0, 0);
-                
-            } else if (comando.includes("gira a la derecha")) {
-                tts.say("Girando a la derecha");
-                // Girar 45 grados a la derecha
-                motion.moveTo(0, 0, -0.785);
-                
-            } else if (comando.includes("gira a la izquierda")) {
-                tts.say("Girando a la izquierda");
-                // Girar 45 grados a la izquierda
-                motion.moveTo(0, 0, 0.785);
-                
-            } else if (comando.includes("detente") || comando.includes("para")) {
-                tts.say("Deteniéndome");
-                motion.stopMove();
-                
-            } else if (comando.includes("baila")) {
-                tts.say("¡Vamos a bailar!");
-                // Ejecutar animación de baile
-                animationPlayer.run("animations/Stand/Gestures/Hey_1");
-                
-            } else if (comando.includes("levanta el brazo derecho")) {
-                tts.say("Levantando brazo derecho");
-                // Mover hombro derecho
-                motion.setAngles("RShoulderPitch", -1.0, 0.3);
-                
-            } else if (comando.includes("levanta el brazo izquierdo")) {
-                tts.say("Levantando brazo izquierdo");
-                // Mover hombro izquierdo
-                motion.setAngles("LShoulderPitch", -1.0, 0.3);
-                
-            } else if (comando.includes("siéntate")) {
-                tts.say("Me voy a sentar");
-                posture.goToPosture("Sit", 1.0);
-                
-            } else if (comando.includes("levántate") || comando.includes("párate")) {
-                tts.say("Me levanto");
-                posture.goToPosture("Stand", 1.0);
-                
-            } else if (comando.includes("saluda")) {
-                tts.say("¡Hola a todos!");
-                animationPlayer.run("animations/Stand/Gestures/Hey_1");
-                
-            } else if (comando.includes("di") || comando.includes("repite")) {
-                // Extraer lo que debe decir
-                var texto = comando.replace("di ", "").replace("repite ", "");
-                tts.say(texto);
-                
-            } else {
-                tts.say("No entendí el comando. Por favor, intenta de nuevo.");
+            comando = comando.toLowerCase().trim();
+            // El switch con todos los comandos va aquí... (es el mismo de antes)
+            switch(comando) {
+                case "hola pepper":
+                    tts.say("¡Hola! Me alegro de verte");
+                    animationPlayer.run("animations/Stand/Gestures/Hey_1");
+                    break;
+                case "camina adelante":
+                    tts.say("Caminando hacia adelante");
+                    motion.moveTo(0.3, 0, 0);
+                    break;
+                case "camina atrás":
+                    tts.say("Retrocediendo");
+                    motion.moveTo(-0.2, 0, 0);
+                    break;
+                case "gira derecha":
+                    tts.say("Girando a la derecha");
+                    motion.moveTo(0, 0, -Math.PI / 4);
+                    break;
+                case "gira izquierda":
+                    tts.say("Girando a la izquierda");
+                    motion.moveTo(0, 0, Math.PI / 4);
+                    break;
+                case "detente":
+                    tts.say("Me detengo");
+                    motion.stopMove();
+                    break;
+                case "baila":
+                    tts.say("¡A bailar!");
+                    animationPlayer.run("animations/Stand/Gestures/Disco_1");
+                    break;
+                case "siéntate":
+                    tts.say("Me voy a sentar");
+                    posture.goToPosture("Sit", 1.0);
+                    break;
+                case "levántate":
+                    tts.say("Me levanto");
+                    posture.goToPosture("Stand", 1.0);
+                    break;
+                case "saluda":
+                    tts.say("¡Hola a todos!");
+                    animationPlayer.run("animations/Stand/Gestures/Hey_1");
+                    break;
+                case "adiós":
+                    tts.say("¡Hasta luego!");
+                    animationPlayer.run("animations/Stand/Gestures/BowShort_1");
+                    break;
+                case "abre la mano":
+                    tts.say("Abriendo las manos");
+                    motion.openHand("LHand");
+                    motion.openHand("RHand");
+                    break;
+                case "cierra la mano":
+                    tts.say("Cerrando las manos");
+                    motion.closeHand("LHand");
+                    motion.closeHand("RHand");
+                    break;
+                case "mírame":
+                    tts.say("Te estoy mirando");
+                    session.service("ALBasicAwareness").then(ba => ba.startAwareness());
+                    break;
+                case "cómo estás":
+                    tts.say("¡Estoy muy bien! Gracias por preguntar");
+                    animationPlayer.run("animations/Stand/Gestures/Enthusiastic_4");
+                    break;
+                default:
+                    tts.say("No reconozco ese comando");
+                    log('Comando no reconocido: ' + comando);
+            }
+        }
+
+        function agregarPalabras() {
+            var nuevasPalabras = prompt("Escribe nuevos comandos separados por comas:");
+            if (nuevasPalabras) {
+                var palabrasArray = nuevasPalabras.split(',').map(p => p.trim().toLowerCase()).filter(p => p !== "");
+                vocabulario = vocabulario.concat(palabrasArray);
+                actualizarVocabularioEnRobot();
+                renderizarVocabulario();
+                tts.say("Vocabulario actualizado con " + palabrasArray.length + " nuevos comandos");
             }
         }
         
-        // PASO 5: Control de escucha
-        function iniciarEscucha() {
-            if (!recognition) {
-                configurarReconocimiento();
-            }
-            recognition.start();
-            document.getElementById('status').innerHTML = '🎤 Escuchando...';
-        }
-        
-        function detenerEscucha() {
-            if (recognition) {
-                recognition.stop();
-                document.getElementById('status').innerHTML = '⏸️ Escucha pausada';
-            }
-        }
-        
-        // Iniciar automáticamente
-        window.onload = function() {
-            configurarReconocimiento();
+        document.addEventListener('DOMContentLoaded', (event) => {
+            document.getElementById('btnIniciar').addEventListener('click', iniciarReconocimiento);
+            document.getElementById('btnDetener').addEventListener('click', detenerReconocimiento);
+            document.getElementById('btnAgregar').addEventListener('click', agregarPalabras);
+        });
+
+        window.onbeforeunload = function() {
+            if (escuchando) speechReco.unsubscribe(subscriptionName);
+            if (wordRecognizedSubscriber) wordRecognizedSubscriber.signal.disconnect();
         };
     </script>
 </body>
